@@ -118,6 +118,8 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      pointer-events: all;
+      cursor: pointer;
     }
     .scrollbar-band { flex-shrink: 0; }
     .scrollbar-handle, .scrollbar-handle2 {
@@ -127,6 +129,12 @@
       background: rgba(0,0,0,0.30);
       border-radius: 5px;
       pointer-events: none;
+      cursor: ns-resize;
+      transition: background 0.15s;
+    }
+    .scrollbar-track:hover .scrollbar-handle,
+    .scrollbar-track:hover .scrollbar-handle2 {
+      background: rgba(0,0,0,0.50);
     }
 
     /* Sticky label overlay */
@@ -468,7 +476,65 @@ requestAnimationFrame(() => {
     rafId = requestAnimationFrame(momentum);
   }
 
-  // Wheel
+  // ── Scrollbar interaction ─────────────────────────────────────────────
+  const sbTrack = document.getElementById('sb-track');
+  let sbDragging = false;
+  let sbDragStartY = null;
+  let sbDragStartOffset = null;
+
+  function scrollToTrackY(clientY) {
+    const rect = sbTrack.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientY - rect.top - handleH / 2) / trackH));
+    const targetVisibleTop = ratio * copyHeight;
+    setOffset(-targetVisibleTop - copyHeight);
+  }
+
+  sbTrack.addEventListener('mousedown', e => {
+    e.stopPropagation(); // don't trigger content drag
+    if (rafId) cancelAnimationFrame(rafId);
+    velocity = 0;
+    sbDragging = true;
+    sbDragStartY = e.clientY;
+    sbDragStartOffset = offset;
+    scrollToTrackY(e.clientY);
+    document.body.style.userSelect = 'none';
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (!sbDragging) return;
+    const dy = e.clientY - sbDragStartY;
+    const deltaScroll = (dy / trackH) * copyHeight;
+    setOffset(sbDragStartOffset - deltaScroll);
+  });
+
+  window.addEventListener('mouseup', e => {
+    if (!sbDragging) return;
+    sbDragging = false;
+    document.body.style.userSelect = '';
+  });
+
+  sbTrack.addEventListener('touchstart', e => {
+    e.stopPropagation();
+    if (rafId) cancelAnimationFrame(rafId);
+    velocity = 0;
+    sbDragging = true;
+    sbDragStartY = e.touches[0].clientY;
+    sbDragStartOffset = offset;
+    scrollToTrackY(e.touches[0].clientY);
+  }, { passive: true });
+
+  sbTrack.addEventListener('touchmove', e => {
+    if (!sbDragging) return;
+    e.stopPropagation();
+    const dy = e.touches[0].clientY - sbDragStartY;
+    const deltaScroll = (dy / trackH) * copyHeight;
+    setOffset(sbDragStartOffset - deltaScroll);
+  }, { passive: false });
+
+  sbTrack.addEventListener('touchend', () => { sbDragging = false; });
+
+  // ── Main content mouse drag (guard against sb clicks) ─────────────────
+
   container.addEventListener('wheel', e => {
     e.preventDefault();
     if (rafId) cancelAnimationFrame(rafId);
@@ -519,6 +585,7 @@ requestAnimationFrame(() => {
   let mouseDyHistory = [];
 
   container.addEventListener('mousedown', e => {
+    if (e.target.closest('#sb-track')) return; // let scrollbar handle it
     if (rafId) cancelAnimationFrame(rafId);
     velocity = 0;
     mouseDown = true;
