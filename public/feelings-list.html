@@ -101,24 +101,42 @@
       td.col-core.blank, td.col-secondary.blank { }
     }
 
-    /* Sticky label overlay — wide only */
+    /* Sticky label overlay */
+    .sticky-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* Wide: table row */
     @media (min-width: 541px) {
-      .sticky-overlay {
-        position: absolute;
-        top: 0; left: 0; right: 0;
-        z-index: 10;
-        pointer-events: none;
-      }
       .sticky-overlay .feelings-table {
         border-radius: 0;
         box-shadow: none;
       }
-      .sticky-overlay td {
-        border-color: transparent;
-      }
+      .sticky-overlay td { border-color: transparent; }
+      .sticky-mobile { display: none; }
     }
+
+    /* Mobile: two stacked divs */
     @media (max-width: 540px) {
-      .sticky-overlay { display: none; }
+      .sticky-wide { display: none; }
+      .sticky-mobile {
+        display: block;
+      }
+      .sticky-mobile .sticky-core-mob {
+        font-size: 1.15rem;
+        font-weight: 700;
+        padding: 0.65rem 1rem;
+        display: block;
+      }
+      .sticky-mobile .sticky-sec-mob {
+        font-size: 1rem;
+        font-weight: 600;
+        padding: 0.3rem 1rem 0.3rem 1.6rem;
+        display: block;
+      }
     }
     .c-happy-core      { background: hsl(47,90%,46%);  color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.2); }
     .c-happy-secondary { background: hsl(47,88%,78%);  color: hsl(47,70%,22%); }
@@ -154,11 +172,17 @@
 <h1>Feelings Wheel</h1>
 <div class="scroll-container" id="container">
   <div class="sticky-overlay" id="sticky-overlay">
-    <table class="feelings-table"><tbody><tr id="sticky-row">
-      <td id="sticky-core" class="col-core"></td>
-      <td id="sticky-sec"  class="col-secondary"></td>
-      <td class="col-tertiary" style="background:transparent"></td>
-    </tr></tbody></table>
+    <div class="sticky-wide">
+      <table class="feelings-table"><tbody><tr id="sticky-row">
+        <td id="sticky-core" class="col-core"></td>
+        <td id="sticky-sec"  class="col-secondary"></td>
+        <td class="col-tertiary" style="background:transparent"></td>
+      </tr></tbody></table>
+    </div>
+    <div class="sticky-mobile">
+      <span id="sticky-core-mob" class="sticky-core-mob"></span>
+      <span id="sticky-sec-mob"  class="sticky-sec-mob"></span>
+    </div>
   </div>
   <div class="scroll-inner" id="inner">
     <table class="feelings-table"><tbody id="tbody"></tbody></table>
@@ -281,8 +305,10 @@ renderRows();
 
 // ── Sticky label overlay ───────────────────────────────────────────────
 const rowMeta = buildRows(); // one copy worth of metadata
-const stickyCore = document.getElementById('sticky-core');
-const stickySec  = document.getElementById('sticky-sec');
+const stickyCore    = document.getElementById('sticky-core');
+const stickySec     = document.getElementById('sticky-sec');
+const stickyCoreMob = document.getElementById('sticky-core-mob');
+const stickySecMob  = document.getElementById('sticky-sec-mob');
 
 function updateSticky(visibleTop) {
   // Find the last row whose top is <= visibleTop (within one copy)
@@ -293,10 +319,16 @@ function updateSticky(visibleTop) {
     else hi = mid - 1;
   }
   const meta = rowMeta[idx];
+  // Wide
   stickyCore.className = `col-core c-${meta.slug}-core`;
   stickyCore.textContent = meta.core;
   stickySec.className  = `col-secondary c-${meta.slug}-secondary`;
   stickySec.textContent = meta.secondary;
+  // Mobile
+  stickyCoreMob.className = `sticky-core-mob c-${meta.slug}-core`;
+  stickyCoreMob.textContent = meta.core;
+  stickySecMob.className  = `sticky-sec-mob c-${meta.slug}-secondary`;
+  stickySecMob.textContent = meta.secondary;
 }
 
 // ── Infinite scroll ───────────────────────────────────────────────────
