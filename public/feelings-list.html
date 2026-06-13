@@ -101,6 +101,34 @@
       td.col-core.blank, td.col-secondary.blank { }
     }
 
+    /* Custom scrollbar */
+    .scrollbar-wrapper {
+      position: absolute;
+      top: 0; bottom: 0; left: 0; right: 0;
+      max-width: 760px;
+      margin: 0 auto;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .scrollbar-track {
+      position: absolute;
+      top: 0; right: 0;
+      width: 10px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .scrollbar-band { flex-shrink: 0; }
+    .scrollbar-handle, .scrollbar-handle2 {
+      position: absolute;
+      right: 0;
+      width: 10px;
+      background: rgba(0,0,0,0.30);
+      border-radius: 5px;
+      pointer-events: none;
+    }
+
     /* Sticky label overlay */
     .sticky-overlay {
       position: absolute;
@@ -171,6 +199,12 @@
 
 <h1>Feelings Wheel</h1>
 <div class="scroll-container" id="container">
+  <div class="scrollbar-wrapper">
+    <div class="scrollbar-track" id="sb-track">
+      <div class="scrollbar-handle"  id="sb-handle"></div>
+      <div class="scrollbar-handle2" id="sb-handle2" style="display:none"></div>
+    </div>
+  </div>
   <div class="sticky-overlay" id="sticky-overlay">
     <div class="sticky-wide">
       <table class="feelings-table"><tbody><tr id="sticky-row">
@@ -303,6 +337,24 @@ function renderRows() {
 
 renderRows();
 
+// ── Scrollbar track — color bands proportional to row counts ──────────
+(function buildScrollbar() {
+  const track = document.getElementById('sb-track');
+  // Count tertiaries per core emotion
+  const counts = Object.entries(data).map(([core, { emoji, secondaries }]) => ({
+    slug: core.toLowerCase(),
+    core: `${emoji} ${core}`,
+    count: Object.values(secondaries).reduce((s, a) => s + a.length, 0)
+  }));
+  const total = counts.reduce((s, c) => s + c.count, 0);
+  counts.forEach(({ slug, count }) => {
+    const band = document.createElement('div');
+    band.className = `scrollbar-band c-${slug}-core`;
+    band.style.height = `${(count / total) * 100}%`;
+    track.appendChild(band);
+  });
+})();
+
 // ── Sticky label overlay ───────────────────────────────────────────────
 const rowMeta = buildRows(); // one copy worth of metadata
 const stickyCore    = document.getElementById('sticky-core');
@@ -332,8 +384,10 @@ function updateSticky(visibleTop) {
 }
 
 // ── Infinite scroll ───────────────────────────────────────────────────
-const container = document.getElementById('container');
-const inner = document.getElementById('inner');
+const container  = document.getElementById('container');
+const inner      = document.getElementById('inner');
+const sbHandle   = document.getElementById('sb-handle');
+const sbHandle2  = document.getElementById('sb-handle2');
 
 // Wait for layout, then set up scroll
 requestAnimationFrame(() => {
@@ -353,6 +407,31 @@ requestAnimationFrame(() => {
   let rafId = null;
   let lastTimestamp = null;
 
+  const trackH      = container.offsetHeight;
+  const handleH     = Math.max(20, (trackH / copyHeight) * trackH);
+
+  function updateScrollbar(visibleTop) {
+    const ratio    = visibleTop / copyHeight;          // 0..1
+    const top      = ratio * trackH;                   // px from top of track
+    const bottom   = top + handleH;
+
+    if (bottom <= trackH) {
+      // Handle fits without wrapping
+      sbHandle.style.top    = `${top}px`;
+      sbHandle.style.height = `${handleH}px`;
+      sbHandle2.style.display = 'none';
+    } else {
+      // Split: part 1 goes to bottom, part 2 wraps to top
+      const part1 = trackH - top;
+      const part2 = handleH - part1;
+      sbHandle.style.top    = `${top}px`;
+      sbHandle.style.height = `${part1}px`;
+      sbHandle2.style.display = 'block';
+      sbHandle2.style.top    = '0px';
+      sbHandle2.style.height = `${part2}px`;
+    }
+  }
+
   function setOffset(v) {
     offset = v;
     // Normalise so we're always in the middle copy neighbourhood
@@ -362,6 +441,7 @@ requestAnimationFrame(() => {
     // Visible top in inner-coordinates, normalised to one copy
     const visibleTop = ((-offset) % copyHeight + copyHeight) % copyHeight;
     updateSticky(visibleTop);
+    updateScrollbar(visibleTop);
   }
 
   setOffset(offset);
