@@ -101,7 +101,25 @@
       td.col-core.blank, td.col-secondary.blank { }
     }
 
-    /* ── Color themes ── */
+    /* Sticky label overlay — wide only */
+    @media (min-width: 541px) {
+      .sticky-overlay {
+        position: absolute;
+        top: 0; left: 0; right: 0;
+        z-index: 10;
+        pointer-events: none;
+      }
+      .sticky-overlay .feelings-table {
+        border-radius: 0;
+        box-shadow: none;
+      }
+      .sticky-overlay td {
+        border-color: transparent;
+      }
+    }
+    @media (max-width: 540px) {
+      .sticky-overlay { display: none; }
+    }
     .c-happy-core      { background: hsl(47,90%,46%);  color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.2); }
     .c-happy-secondary { background: hsl(47,88%,78%);  color: hsl(47,70%,22%); }
     .c-happy-tertiary  { background: hsl(47,85%,93%);  color: hsl(47,65%,28%); }
@@ -135,6 +153,13 @@
 
 <h1>Feelings Wheel</h1>
 <div class="scroll-container" id="container">
+  <div class="sticky-overlay" id="sticky-overlay">
+    <table class="feelings-table"><tbody><tr id="sticky-row">
+      <td id="sticky-core" class="col-core"></td>
+      <td id="sticky-sec"  class="col-secondary"></td>
+      <td class="col-tertiary" style="background:transparent"></td>
+    </tr></tbody></table>
+  </div>
   <div class="scroll-inner" id="inner">
     <table class="feelings-table"><tbody id="tbody"></tbody></table>
   </div>
@@ -254,6 +279,26 @@ function renderRows() {
 
 renderRows();
 
+// ── Sticky label overlay ───────────────────────────────────────────────
+const rowMeta = buildRows(); // one copy worth of metadata
+const stickyCore = document.getElementById('sticky-core');
+const stickySec  = document.getElementById('sticky-sec');
+
+function updateSticky(visibleTop) {
+  // Find the last row whose top is <= visibleTop (within one copy)
+  let lo = 0, hi = rowTopsPx.length - 1, idx = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (rowTopsPx[mid] <= visibleTop) { idx = mid; lo = mid + 1; }
+    else hi = mid - 1;
+  }
+  const meta = rowMeta[idx];
+  stickyCore.className = `col-core c-${meta.slug}-core`;
+  stickyCore.textContent = meta.core;
+  stickySec.className  = `col-secondary c-${meta.slug}-secondary`;
+  stickySec.textContent = meta.secondary;
+}
+
 // ── Infinite scroll ───────────────────────────────────────────────────
 const container = document.getElementById('container');
 const inner = document.getElementById('inner');
@@ -262,6 +307,15 @@ const inner = document.getElementById('inner');
 requestAnimationFrame(() => {
   const totalHeight = inner.offsetHeight;
   const copyHeight  = totalHeight / 3;
+
+  // Measure row tops for one copy (first N rows of tbody)
+  const allTrs = document.getElementById('tbody').rows;
+  const N = rowMeta.length;
+  window.rowTopsPx = [];
+  for (let i = 0; i < N; i++) {
+    rowTopsPx.push(allTrs[i].offsetTop);
+  }
+
   let offset = -copyHeight; // start at middle copy
   let velocity = 0;
   let rafId = null;
@@ -273,6 +327,9 @@ requestAnimationFrame(() => {
     if (offset < -(copyHeight * 2)) offset += copyHeight;
     if (offset > 0)                  offset -= copyHeight;
     inner.style.transform = `translateY(${offset}px)`;
+    // Visible top in inner-coordinates, normalised to one copy
+    const visibleTop = ((-offset) % copyHeight + copyHeight) % copyHeight;
+    updateSticky(visibleTop);
   }
 
   setOffset(offset);
