@@ -98,7 +98,7 @@
       td.col-secondary { width: 30%; font-size: 1.1rem;  font-weight: 600; }
       td.col-tertiary  { width: 48%; font-size: 1.05rem; }
 
-      td.col-core.blank, td.col-secondary.blank { visibility: hidden; }
+      td.col-core.blank, td.col-secondary.blank { }
     }
 
     /* ── Color themes ── */
@@ -231,15 +231,14 @@ function renderRows() {
       if (contSec)   tr.classList.add('cont-secondary');
 
       const tdCore = document.createElement('td');
-      tdCore.className = `col-core c-${row.slug}-core${row.coreFirst && !contCore ? '' : ' blank'}`;
-      tdCore.textContent = row.coreFirst && !contCore ? row.core : row.core; // always set for mobile fallback
-      if (!row.coreFirst || contCore) tdCore.classList.add('blank');
-      else tdCore.textContent = row.core;
+      const coreIsBlank = !(!contCore && row.coreFirst);
+      tdCore.className = `col-core c-${row.slug}-core${coreIsBlank ? ' blank' : ''}`;
+      if (!coreIsBlank) tdCore.textContent = row.core;
 
       const tdSec = document.createElement('td');
-      tdSec.className = `col-secondary c-${row.slug}-secondary`;
-      if (!row.secFirst || contSec) { tdSec.classList.add('blank'); tdSec.textContent = row.secondary; }
-      else tdSec.textContent = row.secondary;
+      const secIsBlank = !(!contSec && row.secFirst);
+      tdSec.className = `col-secondary c-${row.slug}-secondary${secIsBlank ? ' blank' : ''}`;
+      if (!secIsBlank) tdSec.textContent = row.secondary;
 
       const tdTert = document.createElement('td');
       tdTert.className = `col-tertiary c-${row.slug}-tertiary`;
