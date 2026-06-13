@@ -170,12 +170,24 @@
     }
     .sticky-core-cell {
       width: 22%;
-      padding: 0.42rem 0.85rem;
       font-size: 1.25rem;
       font-weight: 700;
       flex-shrink: 0;
-      border-top: 1px solid rgba(255,255,255,0.45);
+      position: relative;
+      overflow: hidden;
       border-right: 1px solid rgba(255,255,255,0.45);
+    }
+    .sticky-core-layer {
+      will-change: transform;
+      padding: 0.42rem 0.85rem;
+      font-size: 1.25rem;
+      font-weight: 700;
+      border-top: 1px solid rgba(255,255,255,0.45);
+    }
+    .sticky-core-layer-1 {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      z-index: 1;
     }
     .sticky-sec-slot {
       width: 30%;
@@ -200,13 +212,14 @@
     .sticky-sec-layer-1 {
       position: absolute;
       top: 0; left: 0; right: 0;
+      z-index: 1;
     }
 
     /* Mobile */
     @media (max-width: 540px) {
       .sticky-row { display: block; }
-      .sticky-core-cell {
-        width: 100%;
+      .sticky-core-cell { width: 100%; }
+      .sticky-core-layer {
         font-size: 1.15rem;
         padding: 0.65rem 1rem;
       }
@@ -257,7 +270,10 @@
   </div>
   <div class="sticky-overlay" id="sticky-overlay">
     <div class="sticky-row">
-      <div id="sticky-core-cell" class="sticky-core-cell"></div>
+      <div id="sticky-core-cell" class="sticky-core-cell">
+        <div id="sticky-core-0" class="sticky-core-layer"></div>
+        <div id="sticky-core-1" class="sticky-core-layer sticky-core-layer-1"></div>
+      </div>
       <div class="sticky-sec-slot" id="sticky-sec-slot">
         <div id="sticky-sec-0" class="sticky-sec-layer"></div>
         <div id="sticky-sec-1" class="sticky-sec-layer sticky-sec-layer-1"></div>
@@ -405,10 +421,16 @@ renderRows();
 const rowMeta = buildRows();
 const stickyOverlayEl  = document.getElementById('sticky-overlay');
 const stickyCoreCell   = document.getElementById('sticky-core-cell');
+const stickyCore0      = document.getElementById('sticky-core-0');
+const stickyCore1      = document.getElementById('sticky-core-1');
 const stickySec0       = document.getElementById('sticky-sec-0');
 const stickySec1       = document.getElementById('sticky-sec-1');
 const stickySecSlot    = document.getElementById('sticky-sec-slot');
 
+function setCoreEl(el, meta) {
+  el.className   = `sticky-core-layer${el === stickyCore1 ? ' sticky-core-layer-1' : ''} c-${meta.slug}-core`;
+  el.textContent = meta.core;
+}
 function setSecEl(el, meta) {
   el.className   = `sticky-sec-layer${el === stickySec1 ? ' sticky-sec-layer-1' : ''} c-${meta.slug}-secondary`;
   el.textContent = meta.secondary;
@@ -435,13 +457,14 @@ requestAnimationFrame(() => {
     rowTopsPx.push(allTrs[i].offsetTop);
   }
 
-  // Populate and measure secondary slot height
+  setCoreEl(stickyCore0, rowMeta[0]);
+  setCoreEl(stickyCore1, rowMeta[0]);
   setSecEl(stickySec0, rowMeta[0]);
   setSecEl(stickySec1, rowMeta[0]);
-  stickyCoreCell.className   = `sticky-core-cell c-${rowMeta[0].slug}-core`;
-  stickyCoreCell.textContent = rowMeta[0].core;
-  const secH = stickySecSlot.offsetHeight || 36;
-  stickySecSlot.style.height = secH + 'px';
+  const coreH = stickyCoreCell.offsetHeight || 36;
+  const secH  = stickySecSlot.offsetHeight  || 36;
+  stickyCoreCell.style.height = coreH + 'px';
+  stickySecSlot.style.height  = secH  + 'px';
 
   updateSticky = function(visibleTop) {
     let lo = 0, hi = rowTopsPx.length - 1, idx = 0;
@@ -452,11 +475,21 @@ requestAnimationFrame(() => {
     }
     const meta = rowMeta[idx];
 
-    // Update core immediately (no animation needed — it only changes at core boundaries)
-    stickyCoreCell.className   = `sticky-core-cell c-${meta.slug}-core`;
-    stickyCoreCell.textContent = meta.core;
+    // Next CORE boundary
+    let nextCoreIdx = idx + 1;
+    while (nextCoreIdx < rowMeta.length && rowMeta[nextCoreIdx].slug === meta.slug) nextCoreIdx++;
+    const nextCoreMeta   = rowMeta[nextCoreIdx] ?? rowMeta[0];
+    const nextCoreTop    = rowTopsPx[nextCoreIdx] ?? copyHeight;
+    const lastCoreRowTop = rowTopsPx[nextCoreIdx - 1] ?? nextCoreTop;
+    const rowH_c         = Math.max(1, nextCoreTop - lastCoreRowTop);
+    const prog_c         = Math.min(1, Math.max(0, (visibleTop - lastCoreRowTop) / rowH_c));
 
-    // Next secondary boundary
+    setCoreEl(stickyCore0, meta);
+    setCoreEl(stickyCore1, nextCoreMeta);
+    stickyCore0.style.transform = `translateY(${-prog_c * coreH}px)`;
+    stickyCore1.style.transform = `translateY(${(1 - prog_c) * coreH}px)`;
+
+    // Next SECONDARY boundary
     let nextSecIdx = idx + 1;
     while (nextSecIdx < rowMeta.length &&
            rowMeta[nextSecIdx].slug === meta.slug &&
@@ -464,13 +497,25 @@ requestAnimationFrame(() => {
     const nextSecMeta   = rowMeta[nextSecIdx] ?? rowMeta[0];
     const nextSecTop    = rowTopsPx[nextSecIdx] ?? copyHeight;
     const lastSecRowTop = rowTopsPx[nextSecIdx - 1] ?? nextSecTop;
-    const rowH          = Math.max(1, nextSecTop - lastSecRowTop);
-    const prog          = Math.min(1, Math.max(0, (visibleTop - lastSecRowTop) / rowH));
+    const rowH_s        = Math.max(1, nextSecTop - lastSecRowTop);
+    const prog_s        = Math.min(1, Math.max(0, (visibleTop - lastSecRowTop) / rowH_s));
 
-    setSecEl(stickySec0, meta);
-    setSecEl(stickySec1, nextSecMeta);
-    stickySec0.style.transform = `translateY(${-prog * secH}px)`;
-    stickySec1.style.transform = `translateY(${(1 - prog) * secH}px)`;
+    // On mobile during a core transition, sync sec to core so both push as one block
+    const isMobile = window.innerWidth <= 540;
+    if (isMobile && prog_c > 0) {
+      setSecEl(stickySec0, meta);
+      setSecEl(stickySec1, nextCoreMeta);
+      stickySec0.style.transform = `translateY(${-prog_c * secH}px)`;
+      stickySec1.style.transform = `translateY(${(1 - prog_c) * secH}px)`;
+    } else {
+      // On mobile, secondary slot is coreH below the top — trigger earlier by that offset
+      const secOffset = isMobile ? coreH : 0;
+      const prog_s_adj = Math.min(1, Math.max(0, (visibleTop + secOffset - lastSecRowTop) / rowH_s));
+      setSecEl(stickySec0, meta);
+      setSecEl(stickySec1, nextSecMeta);
+      stickySec0.style.transform = `translateY(${-prog_s_adj * secH}px)`;
+      stickySec1.style.transform = `translateY(${(1 - prog_s_adj) * secH}px)`;
+    }
   };
 
 
