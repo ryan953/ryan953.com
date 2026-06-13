@@ -7,30 +7,43 @@
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: #f5f5f0;
       color: #222;
-      padding: 2rem 1rem 1rem;
-      height: 100vh;
       display: flex;
       flex-direction: column;
-      overflow: hidden;
     }
-
-    @media (max-width: 540px) {
-      body { padding: 1rem 0 0; }
 
     h1 {
       text-align: center;
       font-size: 1.6rem;
       font-weight: 700;
-      margin-bottom: 0.3rem;
+      padding: 1rem 1rem 0.75rem;
+      flex-shrink: 0;
     }
+
+    @media (max-width: 540px) {
+      h1 { font-size: 1.3rem; padding: 0.75rem 0 0.6rem; }
+    }
+
     .scroll-container {
       flex: 1;
-      overflow-y: scroll;
-      -webkit-overflow-scrolling: touch;
+      overflow: hidden;
+      position: relative;
+      cursor: grab;
+      user-select: none;
+    }
+    .scroll-container.dragging { cursor: grabbing; }
+
+    .scroll-inner {
+      position: absolute;
+      top: 0; left: 0; right: 0;
       will-change: transform;
     }
 
@@ -39,71 +52,80 @@
       width: 100%;
       max-width: 760px;
       margin: 0 auto;
-      border-radius: 10px;
-      overflow: hidden;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.10);
+    }
+
+    @media (min-width: 541px) {
+      .feelings-table {
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.10);
+        margin: 0 auto 0;
+      }
     }
 
     .feelings-table td {
       padding: 0.42rem 0.85rem;
       border: 1px solid rgba(255,255,255,0.45);
-      vertical-align: top;
       line-height: 1.35;
+      vertical-align: top;
     }
 
-    /* Mobile: stack into a flat list */
+    /* suppress top border for continuation rows within same group */
+    tr.cont-core     td.col-core      { border-top-color: transparent; }
+    tr.cont-secondary td.col-secondary { border-top-color: transparent; }
+    tr.cont-secondary td.col-tertiary  { border-top-color: transparent; }
+    tr.cont-core     td.col-secondary  { border-top-color: transparent; }
+    tr.cont-core     td.col-tertiary   { border-top-color: transparent; }
+
+    /* Mobile */
     @media (max-width: 540px) {
       .feelings-table,
       .feelings-table tbody,
       .feelings-table tr,
       .feelings-table td { display: block; width: 100%; }
 
-      td.col-core     { font-size: 1.15rem; font-weight: 700; padding: 0.65rem 1rem; border-bottom: none; }
-      td.col-secondary{ font-size: 1rem; font-weight: 600; padding: 0.3rem 1rem 0.3rem 1.6rem; border-bottom: none; }
-      td.col-tertiary { font-size: 0.95rem; padding: 0.28rem 1rem 0.28rem 2.4rem; }
-      .feelings-table { border-radius: 0; box-shadow: none; }
+      td.col-core      { font-size: 1.15rem; font-weight: 700; padding: 0.65rem 1rem; }
+      td.col-secondary { font-size: 1rem;    font-weight: 600; padding: 0.3rem 1rem 0.3rem 1.6rem; }
+      td.col-tertiary  { font-size: 0.95rem; padding: 0.28rem 1rem 0.28rem 2.4rem; }
+
+      /* on mobile, show all labels since there's no spanning */
+      td.col-core.blank, td.col-secondary.blank { display: none; }
     }
 
-    /* Wide: 3-column with col widths */
+    /* Wide */
     @media (min-width: 541px) {
-      td.col-core      { width: 22%; font-size: 1.25rem; font-weight: 700; text-align: left; }
-      td.col-secondary { width: 30%; font-size: 1.1rem; font-weight: 600; text-align: left; }
+      td.col-core      { width: 22%; font-size: 1.25rem; font-weight: 700; }
+      td.col-secondary { width: 30%; font-size: 1.1rem;  font-weight: 600; }
       td.col-tertiary  { width: 48%; font-size: 1.05rem; }
+
+      td.col-core.blank, td.col-secondary.blank { visibility: hidden; }
     }
 
-    /* ── Per-emotion color themes ── */
-
-    /* Happy — yellow */
+    /* ── Color themes ── */
     .c-happy-core      { background: hsl(47,90%,46%);  color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.2); }
     .c-happy-secondary { background: hsl(47,88%,78%);  color: hsl(47,70%,22%); }
     .c-happy-tertiary  { background: hsl(47,85%,93%);  color: hsl(47,65%,28%); }
 
-    /* Angry — red */
     .c-angry-core      { background: hsl(4,68%,46%);   color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.2); }
     .c-angry-secondary { background: hsl(4,65%,78%);   color: hsl(4,60%,22%); }
     .c-angry-tertiary  { background: hsl(4,62%,93%);   color: hsl(4,55%,28%); }
 
-    /* Fearful — purple */
     .c-fearful-core      { background: hsl(272,52%,44%); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.2); }
     .c-fearful-secondary { background: hsl(272,48%,78%); color: hsl(272,42%,22%); }
     .c-fearful-tertiary  { background: hsl(272,45%,93%); color: hsl(272,40%,28%); }
 
-    /* Disgusted — green */
     .c-disgusted-core      { background: hsl(100,42%,35%); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.2); }
     .c-disgusted-secondary { background: hsl(100,40%,74%); color: hsl(100,38%,18%); }
     .c-disgusted-tertiary  { background: hsl(100,38%,91%); color: hsl(100,35%,24%); }
 
-    /* Surprised — orange */
     .c-surprised-core      { background: hsl(28,88%,50%);  color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.2); }
     .c-surprised-secondary { background: hsl(28,85%,78%);  color: hsl(28,70%,24%); }
     .c-surprised-tertiary  { background: hsl(28,82%,93%);  color: hsl(28,65%,30%); }
 
-    /* Bad — slate */
     .c-bad-core      { background: hsl(218,28%,40%); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.2); }
     .c-bad-secondary { background: hsl(218,26%,76%); color: hsl(218,25%,20%); }
     .c-bad-tertiary  { background: hsl(218,24%,92%); color: hsl(218,22%,28%); }
 
-    /* Sad — blue */
     .c-sad-core      { background: hsl(206,65%,40%); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.2); }
     .c-sad-secondary { background: hsl(206,60%,76%); color: hsl(206,55%,20%); }
     .c-sad-tertiary  { background: hsl(206,58%,92%); color: hsl(206,50%,27%); }
@@ -112,9 +134,10 @@
 <body>
 
 <h1>Feelings Wheel</h1>
-
-<div class="scroll-container">
-<table class="feelings-table" id="table"></table>
+<div class="scroll-container" id="container">
+  <div class="scroll-inner" id="inner">
+    <table class="feelings-table"><tbody id="tbody"></tbody></table>
+  </div>
 </div>
 
 <script>
@@ -159,10 +182,10 @@ const data = {
     "Excited":  ["Eager","Energetic"]
   }},
   "Bad":       { emoji: "😞", secondaries: {
-    "Bored":   ["Indifferent","Apathetic"],
-    "Busy":    ["Pressured","Rushed"],
-    "Stressed":["Overwhelmed","Out of Control"],
-    "Tired":   ["Sleepy","Unfocused"]
+    "Bored":    ["Indifferent","Apathetic"],
+    "Busy":     ["Pressured","Rushed"],
+    "Stressed": ["Overwhelmed","Out of Control"],
+    "Tired":    ["Sleepy","Unfocused"]
   }},
   "Sad":       { emoji: "😢", secondaries: {
     "Lonely":     ["Isolated","Abandoned"],
@@ -174,49 +197,187 @@ const data = {
   }}
 };
 
-const tbody = document.createElement("tbody");
-document.getElementById("table").appendChild(tbody);
-
-for (const [core, { emoji, secondaries }] of Object.entries(data)) {
-  const slug = core.toLowerCase();
-  const allTertiaries = Object.values(secondaries).flat();
-  const coreSpan = allTertiaries.length;
-
-  let firstRow = true;
-  for (const [secondary, tertiaries] of Object.entries(secondaries)) {
-    const secSpan = tertiaries.length;
-
-    let firstSecRow = true;
-    for (const tertiary of tertiaries) {
-      const tr = document.createElement("tr");
-
-      if (firstRow) {
-        const tdCore = document.createElement("td");
-        tdCore.className = `col-core c-${slug}-core`;
-        tdCore.rowSpan = coreSpan;
-        tdCore.textContent = `${emoji} ${core}`;
-        tr.appendChild(tdCore);
-        firstRow = false;
+// Build flat row descriptors (one per tertiary emotion)
+function buildRows() {
+  const rows = [];
+  for (const [core, { emoji, secondaries }] of Object.entries(data)) {
+    const slug = core.toLowerCase();
+    let coreFirst = true;
+    for (const [secondary, tertiaries] of Object.entries(secondaries)) {
+      let secFirst = true;
+      for (const tertiary of tertiaries) {
+        rows.push({ core: `${emoji} ${core}`, secondary, tertiary, slug, coreFirst, secFirst });
+        coreFirst = false;
+        secFirst = false;
       }
+    }
+  }
+  return rows;
+}
 
-      if (firstSecRow) {
-        const tdSec = document.createElement("td");
-        tdSec.className = `col-secondary c-${slug}-secondary`;
-        tdSec.rowSpan = secSpan;
-        tdSec.textContent = secondary;
-        tr.appendChild(tdSec);
-        firstSecRow = false;
-      }
+// Render 3 copies into tbody
+function renderRows() {
+  const rows = buildRows();
+  const tbody = document.getElementById('tbody');
+  const copies = 3;
 
-      const tdTert = document.createElement("td");
-      tdTert.className = `col-tertiary c-${slug}-tertiary`;
-      tdTert.textContent = tertiary;
-      tr.appendChild(tdTert);
+  for (let c = 0; c < copies; c++) {
+    let prevCore = null, prevSecondary = null;
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      const contCore = (row.slug === prevCore);
+      const contSec  = contCore && (row.secondary === prevSecondary);
+      if (contCore)  tr.classList.add('cont-core');
+      if (contSec)   tr.classList.add('cont-secondary');
 
+      const tdCore = document.createElement('td');
+      tdCore.className = `col-core c-${row.slug}-core${row.coreFirst && !contCore ? '' : ' blank'}`;
+      tdCore.textContent = row.coreFirst && !contCore ? row.core : row.core; // always set for mobile fallback
+      if (!row.coreFirst || contCore) tdCore.classList.add('blank');
+      else tdCore.textContent = row.core;
+
+      const tdSec = document.createElement('td');
+      tdSec.className = `col-secondary c-${row.slug}-secondary`;
+      if (!row.secFirst || contSec) { tdSec.classList.add('blank'); tdSec.textContent = row.secondary; }
+      else tdSec.textContent = row.secondary;
+
+      const tdTert = document.createElement('td');
+      tdTert.className = `col-tertiary c-${row.slug}-tertiary`;
+      tdTert.textContent = row.tertiary;
+
+      tr.append(tdCore, tdSec, tdTert);
       tbody.appendChild(tr);
+      prevCore = row.slug;
+      prevSecondary = row.secondary;
     }
   }
 }
+
+renderRows();
+
+// ── Infinite scroll ───────────────────────────────────────────────────
+const container = document.getElementById('container');
+const inner = document.getElementById('inner');
+
+// Wait for layout, then set up scroll
+requestAnimationFrame(() => {
+  const totalHeight = inner.offsetHeight;
+  const copyHeight  = totalHeight / 3;
+  let offset = -copyHeight; // start at middle copy
+  let velocity = 0;
+  let rafId = null;
+  let lastTimestamp = null;
+
+  function setOffset(v) {
+    offset = v;
+    // Normalise so we're always in the middle copy neighbourhood
+    if (offset < -(copyHeight * 2)) offset += copyHeight;
+    if (offset > 0)                  offset -= copyHeight;
+    inner.style.transform = `translateY(${offset}px)`;
+  }
+
+  setOffset(offset);
+
+  function momentum(ts) {
+    if (lastTimestamp !== null) {
+      const dt = Math.min(ts - lastTimestamp, 32); // cap at ~2 frames
+      offset += velocity * (dt / 16);
+      velocity *= Math.pow(0.94, dt / 16); // friction
+      setOffset(offset);
+    }
+    lastTimestamp = ts;
+    if (Math.abs(velocity) > 0.3) {
+      rafId = requestAnimationFrame(momentum);
+    } else {
+      velocity = 0;
+      lastTimestamp = null;
+    }
+  }
+
+  function startMomentum() {
+    if (rafId) cancelAnimationFrame(rafId);
+    lastTimestamp = null;
+    rafId = requestAnimationFrame(momentum);
+  }
+
+  // Wheel
+  container.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (rafId) cancelAnimationFrame(rafId);
+    velocity = 0;
+    setOffset(offset - e.deltaY);
+  }, { passive: false });
+
+  // Touch
+  let touchLastY = null;
+  let touchLastTime = null;
+  let touchVelocityHistory = [];
+
+  container.addEventListener('touchstart', e => {
+    if (rafId) cancelAnimationFrame(rafId);
+    velocity = 0;
+    touchLastY = e.touches[0].clientY;
+    touchLastTime = performance.now();
+    touchVelocityHistory = [];
+    container.classList.add('dragging');
+  }, { passive: true });
+
+  container.addEventListener('touchmove', e => {
+    e.preventDefault();
+    const y = e.touches[0].clientY;
+    const now = performance.now();
+    const dy = y - touchLastY;
+    const dt = now - touchLastTime;
+    touchVelocityHistory.push({ dy, dt });
+    if (touchVelocityHistory.length > 5) touchVelocityHistory.shift();
+    setOffset(offset + dy);
+    touchLastY = y;
+    touchLastTime = now;
+  }, { passive: false });
+
+  container.addEventListener('touchend', () => {
+    container.classList.remove('dragging');
+    // Compute average velocity from recent history
+    if (touchVelocityHistory.length) {
+      const total = touchVelocityHistory.reduce((a, b) => ({ dy: a.dy + b.dy, dt: a.dt + b.dt }));
+      velocity = total.dt > 0 ? (total.dy / total.dt) * 16 : 0;
+    }
+    startMomentum();
+  });
+
+  // Mouse drag
+  let mouseDown = false;
+  let mouseLastY = null;
+  let mouseDyHistory = [];
+
+  container.addEventListener('mousedown', e => {
+    if (rafId) cancelAnimationFrame(rafId);
+    velocity = 0;
+    mouseDown = true;
+    mouseLastY = e.clientY;
+    mouseDyHistory = [];
+    container.classList.add('dragging');
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (!mouseDown) return;
+    const dy = e.clientY - mouseLastY;
+    mouseDyHistory.push(dy);
+    if (mouseDyHistory.length > 5) mouseDyHistory.shift();
+    setOffset(offset + dy);
+    mouseLastY = e.clientY;
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!mouseDown) return;
+    mouseDown = false;
+    container.classList.remove('dragging');
+    if (mouseDyHistory.length) {
+      velocity = mouseDyHistory.reduce((a, b) => a + b, 0) / mouseDyHistory.length;
+    }
+    startMomentum();
+  });
+});
 </script>
 </body>
 </html>
