@@ -40,6 +40,9 @@
       color: #aaa;
       line-height: 0;
     }
+    @media (max-width: 540px) {
+      h1 a.source-link { right: 1rem; }
+    }
     h1 a.source-link:hover { color: #333; }
     h1 a.source-link svg { width: 22px; height: 22px; fill: currentColor; }
 
@@ -159,34 +162,58 @@
       z-index: 10;
       pointer-events: none;
     }
-
-    /* Wide: table row */
-    @media (min-width: 541px) {
-      .sticky-overlay .feelings-table {
-        border-radius: 0;
-        box-shadow: none;
-      }
-      .sticky-overlay td { border-color: transparent; }
-      .sticky-mobile { display: none; }
+    .sticky-row {
+      display: flex;
+      max-width: 760px;
+      margin: 0 auto;
+      padding-left: 1px;
+    }
+    .sticky-core-cell {
+      width: 22%;
+      padding: 0.42rem 0.85rem;
+      font-size: 1.25rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      border-top: 1px solid rgba(255,255,255,0.45);
+      border-right: 1px solid rgba(255,255,255,0.45);
+    }
+    .sticky-sec-slot {
+      width: 30%;
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+      border-right: 1px solid rgba(255,255,255,0.45);
+    }
+    .sticky-sec-layer {
+      will-change: transform;
+      padding: 0.42rem 0.85rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+      border-top: 1px solid rgba(255,255,255,0.45);
+    }
+    .sticky-sec-layer {
+      will-change: transform;
+      padding: 0.42rem 0.85rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    .sticky-sec-layer-1 {
+      position: absolute;
+      top: 0; left: 0; right: 0;
     }
 
-    /* Mobile: two stacked divs */
+    /* Mobile */
     @media (max-width: 540px) {
-      .sticky-wide { display: none; }
-      .sticky-mobile {
-        display: block;
-      }
-      .sticky-mobile .sticky-core-mob {
+      .sticky-row { display: block; }
+      .sticky-core-cell {
+        width: 100%;
         font-size: 1.15rem;
-        font-weight: 700;
         padding: 0.65rem 1rem;
-        display: block;
       }
-      .sticky-mobile .sticky-sec-mob {
+      .sticky-sec-slot { width: 100%; display: block; }
+      .sticky-sec-layer {
         font-size: 1rem;
-        font-weight: 600;
         padding: 0.3rem 1rem 0.3rem 1.6rem;
-        display: block;
       }
     }
     .c-happy-core      { background: hsl(47,90%,46%);  color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.2); }
@@ -229,16 +256,12 @@
     </div>
   </div>
   <div class="sticky-overlay" id="sticky-overlay">
-    <div class="sticky-wide">
-      <table class="feelings-table"><tbody><tr id="sticky-row">
-        <td id="sticky-core" class="col-core"></td>
-        <td id="sticky-sec"  class="col-secondary"></td>
-        <td class="col-tertiary" style="background:transparent"></td>
-      </tr></tbody></table>
-    </div>
-    <div class="sticky-mobile">
-      <span id="sticky-core-mob" class="sticky-core-mob"></span>
-      <span id="sticky-sec-mob"  class="sticky-sec-mob"></span>
+    <div class="sticky-row">
+      <div id="sticky-core-cell" class="sticky-core-cell"></div>
+      <div class="sticky-sec-slot" id="sticky-sec-slot">
+        <div id="sticky-sec-0" class="sticky-sec-layer"></div>
+        <div id="sticky-sec-1" class="sticky-sec-layer sticky-sec-layer-1"></div>
+      </div>
     </div>
   </div>
   <div class="scroll-inner" id="inner">
@@ -379,32 +402,19 @@ renderRows();
 })();
 
 // ── Sticky label overlay ───────────────────────────────────────────────
-const rowMeta = buildRows(); // one copy worth of metadata
-const stickyCore    = document.getElementById('sticky-core');
-const stickySec     = document.getElementById('sticky-sec');
-const stickyCoreMob = document.getElementById('sticky-core-mob');
-const stickySecMob  = document.getElementById('sticky-sec-mob');
+const rowMeta = buildRows();
+const stickyOverlayEl  = document.getElementById('sticky-overlay');
+const stickyCoreCell   = document.getElementById('sticky-core-cell');
+const stickySec0       = document.getElementById('sticky-sec-0');
+const stickySec1       = document.getElementById('sticky-sec-1');
+const stickySecSlot    = document.getElementById('sticky-sec-slot');
 
-function updateSticky(visibleTop) {
-  // Find the last row whose top is <= visibleTop (within one copy)
-  let lo = 0, hi = rowTopsPx.length - 1, idx = 0;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (rowTopsPx[mid] <= visibleTop) { idx = mid; lo = mid + 1; }
-    else hi = mid - 1;
-  }
-  const meta = rowMeta[idx];
-  // Wide
-  stickyCore.className = `col-core c-${meta.slug}-core`;
-  stickyCore.textContent = meta.core;
-  stickySec.className  = `col-secondary c-${meta.slug}-secondary`;
-  stickySec.textContent = meta.secondary;
-  // Mobile
-  stickyCoreMob.className = `sticky-core-mob c-${meta.slug}-core`;
-  stickyCoreMob.textContent = meta.core;
-  stickySecMob.className  = `sticky-sec-mob c-${meta.slug}-secondary`;
-  stickySecMob.textContent = meta.secondary;
+function setSecEl(el, meta) {
+  el.className   = `sticky-sec-layer${el === stickySec1 ? ' sticky-sec-layer-1' : ''} c-${meta.slug}-secondary`;
+  el.textContent = meta.secondary;
 }
+
+let updateSticky = () => {};
 
 // ── Infinite scroll ───────────────────────────────────────────────────
 const container  = document.getElementById('container');
@@ -424,6 +434,45 @@ requestAnimationFrame(() => {
   for (let i = 0; i < N; i++) {
     rowTopsPx.push(allTrs[i].offsetTop);
   }
+
+  // Populate and measure secondary slot height
+  setSecEl(stickySec0, rowMeta[0]);
+  setSecEl(stickySec1, rowMeta[0]);
+  stickyCoreCell.className   = `sticky-core-cell c-${rowMeta[0].slug}-core`;
+  stickyCoreCell.textContent = rowMeta[0].core;
+  const secH = stickySecSlot.offsetHeight || 36;
+  stickySecSlot.style.height = secH + 'px';
+
+  updateSticky = function(visibleTop) {
+    let lo = 0, hi = rowTopsPx.length - 1, idx = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (rowTopsPx[mid] <= visibleTop) { idx = mid; lo = mid + 1; }
+      else hi = mid - 1;
+    }
+    const meta = rowMeta[idx];
+
+    // Update core immediately (no animation needed — it only changes at core boundaries)
+    stickyCoreCell.className   = `sticky-core-cell c-${meta.slug}-core`;
+    stickyCoreCell.textContent = meta.core;
+
+    // Next secondary boundary
+    let nextSecIdx = idx + 1;
+    while (nextSecIdx < rowMeta.length &&
+           rowMeta[nextSecIdx].slug === meta.slug &&
+           rowMeta[nextSecIdx].secondary === meta.secondary) nextSecIdx++;
+    const nextSecMeta   = rowMeta[nextSecIdx] ?? rowMeta[0];
+    const nextSecTop    = rowTopsPx[nextSecIdx] ?? copyHeight;
+    const lastSecRowTop = rowTopsPx[nextSecIdx - 1] ?? nextSecTop;
+    const rowH          = Math.max(1, nextSecTop - lastSecRowTop);
+    const prog          = Math.min(1, Math.max(0, (visibleTop - lastSecRowTop) / rowH));
+
+    setSecEl(stickySec0, meta);
+    setSecEl(stickySec1, nextSecMeta);
+    stickySec0.style.transform = `translateY(${-prog * secH}px)`;
+    stickySec1.style.transform = `translateY(${(1 - prog) * secH}px)`;
+  };
+
 
   let offset = -copyHeight; // start at middle copy
   let velocity = 0;
