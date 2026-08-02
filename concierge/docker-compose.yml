@@ -1,0 +1,20 @@
+networks:
+  apps:
+    external: true
+
+services:
+  concierge:
+    image: webdevops/php-nginx:8.4-alpine
+    restart: always
+    environment:
+      WEB_DOCUMENT_INDEX: "index.html index.php"
+    volumes:
+      - ./htdocs:/app
+      - /tmp:/tmp
+    networks:
+      - apps
+    labels:
+      - "ryan953.subdomain=${RYAN953_SUBDOMAIN}"
+      - "traefik.enable=true"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_NAME}.entrypoints=https"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_NAME}.tls=true"

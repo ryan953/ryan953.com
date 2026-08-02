@@ -1,7 +1,12 @@
 SFTP_HOST = tools.ryan953.com
 PUBLIC_DIR = public
 
-.PHONY: deploy
+.PHONY: deploy deploy-htdocs deploy-concierge
 
-deploy:
-	printf 'put -r $(PUBLIC_DIR)/.\n' | sftp $(SFTP_HOST)
+deploy: deploy-public deploy-concierge
+
+deploy-public:
+	rsync -vzhr --delete --delete-excluded --exclude='/.git' ./public/ dh_duxzsw@tools.ryan953.com:~/tools.ryan953.com
+
+deploy-concierge:
+	$(MAKE) -C concierge/*

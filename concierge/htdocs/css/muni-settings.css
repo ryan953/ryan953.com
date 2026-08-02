@@ -1,0 +1,77 @@
+#settings {
+  display: none;
+  z-index: 10;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: black;
+  padding: 1em;
+}
+#settings:target {
+  display: block;
+}
+
+.back-btn {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  padding: 24px;
+
+  color: #afafaf;
+  font-size: 16px;
+  text-decoration: none;
+}
+
+aside {
+  padding-top: 40px;
+  font-size: 18px;
+  margin: 24px 0;
+}
+
+label {
+  display: inline-block;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+label span {
+  display: inline-block;
+  text-align: right;
+  padding-left: 24px;
+  padding-right: 8px;
+}
+label select {
+  font-size: 18px;
+}
+label #select-route {
+  width: 120px;
+}
+label #select-direction {
+  width: 100px;
+}
+label #select-stop {
+  width: 260px;
+}
+
+/* table {} */
+
+td {
+  padding-right: 24px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  vertical-align: middle;
+}
+td:last-of-type {
+  line-height: 0;
+}
+
+td span + span {
+  padding-left: 8px;
+}
+
+button {
+  padding: 8px;
+}
